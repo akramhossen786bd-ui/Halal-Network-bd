@@ -538,7 +538,7 @@ function setPill(st){fb.state=st||fb.state;const el=$('#syncPill');if(!el)return
 function cloudErr(e){console.warn(e);setPill('err');const c=(e&&e.code)||'';fb.lastErr=c||(e&&e.message)||'error';toast(/permission/i.test(c+e)?T('ক্লাউডে অনুমতি নেই — Database Rules ও Admin ইমেইল মিলিয়ে দেখুন।','Cloud permission denied — check Database Rules and admin email.'):T('ক্লাউড সংযোগে সমস্যা: ','Cloud problem: ')+(c||(e&&e.message)||''))}
 async function loadFirebase(){try{const t=new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),20000));
   const [A,Au,D]=await Promise.race([Promise.all([import(FB_BASE+'firebase-app.js'),import(FB_BASE+'firebase-auth.js'),import(FB_BASE+'firebase-database.js')]),t]);
-  fb.A=A;fb.Au=Au;fb.D=D;fb.app=A.initializeApp(FBCFG);fb.auth=Au.initializeAuth?Au.initializeAuth(fb.app,{persistence:[Au.indexedDBLocalPersistence,Au.browserLocalPersistence]}):Au.getAuth(fb.app);fb.db=D.getDatabase(fb.app);fb.ready=true;return true}catch(e){console.warn('Firebase load failed',e);return false}}
+  fb.A=A;fb.Au=Au;fb.D=D;fb.app=A.initializeApp(FBCFG);fb.auth=Au.initializeAuth?Au.initializeAuth(fb.app,{persistence:[Au.indexedDBLocalPersistence,Au.browserLocalPersistence]}):Au.getAuth(fb.app);D.forceWebSockets();fb.db=D.getDatabase(fb.app);fb.ready=true;return true}catch(e){console.warn('Firebase load failed',e);return false}}
 async function lateFirebase(n=0){if(fb.ready||n>10)return;await new Promise(r=>setTimeout(r,15000));if(fb.ready)return;
   if(await loadFirebase()){await checkUser();
     if(fb.user)startSync();else{setPill('login');toast('🔑 '+T('ক্লাউডে লগইন করতে উপরের চিহ্নে চাপুন','Tap the cloud badge above to sign in'))}}else lateFirebase(n+1)}
