@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halal Network সদস্য পোর্টাল</title>
+<style>
+:root{--bg:#d9f0f3;--card:#fff;--ink:#0d2b38;--blue:#0b769f;--line:#b7dce4;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#08202a;--card:#102f3c;--ink:#e6f4f7;--blue:#1688b3;--line:#285364}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+header{background:var(--blue);color:#fff;padding:16px;font-weight:700}
+main{max-width:560px;margin:auto;padding:14px}
+div.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+input,button{font:inherit;width:100%;padding:11px;margin-top:8px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--blue);color:#fff;border:0}
+#msg{position:sticky;top:0;background:#fff3cd;color:#4a3800;padding:10px 14px}
+#msg:empty,[hidden]{display:none!important}
+#login{margin-top:24px;padding:26px 20px;border-radius:22px;box-shadow:0 8px 24px #0b769f26}
+#login h2,#login p{text-align:center;margin:4px 0}
+#login label{display:block;margin-top:14px;font-weight:600}
+#login input[type=checkbox]{width:auto;margin:0 6px 0 0}
+#login button{margin:16px 0 10px;font-weight:700}
+.logo{width:72px;height:72px;margin:0 auto 10px;border-radius:20px;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:28px;font-weight:800}
+@media(orientation:landscape) and (min-width:600px){
+main{max-width:900px}
+#login:not([hidden]){display:grid;grid-template-columns:1fr 1.2fr;column-gap:28px;align-content:center;margin-top:8px}
+#login>*{grid-column:2}
+#login>.logo,#login>h2,#login>h2+p{grid-column:1;align-self:center}
+#login>.logo{grid-row:2/4}
+#login>h2{grid-row:4}
+#login>h2+p{grid-row:5}
+}
+</style>
+</head>
+<body>
+<header>HALAL NETWORK</header>
+<div id="msg" role="status"></div>
+<main>
+<div class="card" id="login">
+  <div class="logo">HN</div>
+  <h2>সদস্য লগইন</h2>
+  <p>মানব সেবায়, সমাজ উন্নয়নে</p>
+  <label for="lid">সদস্য আইডি</label>
+  <input id="lid" placeholder="HN-0003" autocomplete="username" autocapitalize="characters">
+  <label for="lp">পাসওয়ার্ড</label>
+  <input id="lp" type="password" placeholder="আপনার পাসওয়ার্ড" autocomplete="current-password">
+  <label><input type="checkbox" onclick="lp.type=this.checked?'text':'password'"> পাসওয়ার্ড দেখুন</label>
+  <button id="in">লগইন করুন</button>
+  <p>পাসওয়ার্ড ভুলে গেলে এডমিনকে জানান</p>
+</div>
+<div id="app"></div>
+<button id="out" hidden>লগআউট</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
+<script>
+const config = {
+  apiKey: "AIzaSyA-p94mHhmsS5v6HkOlykurC2Xnsle7lFY",
+  authDomain: "halal-network-bd-app-7b486.firebaseapp.com",
+  databaseURL: "https://halal-network-bd-app-7b486-default-rtdb.firebaseio.com",
+  projectId: "halal-network-bd-app-7b486",
+  appId: "1:18557672961:web:00e33bb0aaa5ffb567aa00"
+};
+const ADMINS = ['akramhossen786bd@gmail.com', 'jessiakram@gmail.com'];
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+firebase.initializeApp(config);
+const auth = firebase.auth(), db = firebase.database();
+const creator = firebase.initializeApp(config, 'creator').auth();
+creator.setPersistence(firebase.auth.Auth.Persistence.NONE);
+const mail = code => code.trim().toLowerCase() + '@member.halalnetwork.invalid';
+const get = async q => (await q.get()).val();
+const fail = e => say('হয়নি: ' + e.message);
+
+function add(tag, text, parent) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+function card(title) {
+  const d = add('div', '', $('app'));
+  d.className = 'card';
+  add('b', title, d);
+  return d;
+}
+function button(text, parent, fn) {
+  const b = add('button', text, parent);
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await fn(); } catch (e) { fail(e); }
+    b.disabled = false;
+  };
+}
+function input(parent, hint, type = 'text') {
+  const i = add('input', '', parent);
+  i.placeholder = hint; i.type = type;
+  return i;
+}
+const status = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', rejected: 'বাতিল' };
+const line = l => l.amount + ' টাকা, ' + l.months + ' মাস, ' + l.reason + ' (' + status[l.status] + ')';
+
+$('in').onclick = () => {
+  const id = $('lid').value.trim();
+  auth.signInWithEmailAndPassword(id.includes('@') ? id : mail(id), $('lp').value).catch(fail);
+};
+$('out').onclick = () => auth.signOut();
+
+async function show() {
+  const user = auth.currentUser;
+  $('app').textContent = '';
+  $('login').hidden = !!user; $('out').hidden = !user;
+  $('lp').value = '';
+  if (!user) return;
+  if (ADMINS.includes(user.email)) await admin(); else await member(user);
+}
+auth.onAuthStateChanged(() => { say(''); show().catch(fail); });
+
+async function member(user) {
+  const key = await get(db.ref('hnUsers/' + user.uid));
+  if (!key) return say('আপনার অ্যাকাউন্ট এখনো যুক্ত হয়নি। এডমিনকে জানান।');
+  const [m, txns, loans] = await Promise.all([
+    get(db.ref('hn/members/' + key)),
+    get(db.ref('hn/txns').orderByChild('member').equalTo(key)),
+    get(db.ref('hnLoans/' + key))
+  ]);
+  const deposits = Object.values(txns || {}).filter(t => t.type === 'deposit');
+  const me = card(m.code + ' — ' + m.name);
+  add('p', 'মোট জমা: ' + deposits.reduce((s, t) => s + Number(t.amount), 0) + ' টাকা', me);
+  deposits.forEach(t => add('div', t.date + ' : ' + t.amount + ' টাকা (' + t.method + ')', me));
+
+  const f = card('লোনের আবেদন');
+  const amount = input(f, 'টাকার পরিমাণ', 'number');
+  const months = input(f, 'কত মাসে পরিশোধ করবেন', 'number');
+  const reason = input(f, 'লোনের কারণ');
+  button('আবেদন জমা দিন', f, async () => {
+    const a = Number(amount.value), n = Number(months.value), r = reason.value.trim();
+    if (!(a > 0) || !(n > 0) || !r) return say('সব ঘর সঠিকভাবে পূরণ করুন।');
+    if (Object.values(loans || {}).some(l => l.status === 'pending')) return say('আপনার একটি আবেদন অপেক্ষমাণ আছে।');
+    await db.ref('hnLoans/' + key).push({ amount: a, months: n, reason: r, status: 'pending', time: Date.now() });
+    await show(); say('আবেদন জমা হয়েছে।');
+  });
+  Object.values(loans || {}).forEach(l => add('p', line(l), f));
+}
+
+async function admin() {
+  const [members, users, loans] = await Promise.all(
+    ['hn/members', 'hnUsers', 'hnLoans'].map(p => get(db.ref(p))));
+  const box = card('লোনের আবেদনসমূহ');
+  Object.entries(loans || {}).forEach(([key, list]) =>
+    Object.entries(list).forEach(([id, l]) => {
+      const m = (members || {})[key] || {};
+      add('p', m.code + ' ' + m.name + ': ' + line(l), box);
+      if (l.status !== 'pending') return;
+      [['approved', 'অনুমোদন'], ['rejected', 'বাতিল']].forEach(([s, label]) =>
+        button(label, box, async () => {
+          await db.ref('hnLoans/' + key + '/' + id + '/status').set(s);
+          await show();
+        }));
+    }));
+
+  const active = Object.values(users || {});
+  const list = card('সদস্য লগইন');
+  Object.entries(members || {}).sort((a, b) => String(a[1].code).localeCompare(String(b[1].code)))
+    .forEach(([key, m]) => {
+      add('p', m.code + ' — ' + m.name + (active.includes(key) ? ' ✅' : ''), list);
+      if (active.includes(key)) return;
+      const pass = input(list, 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)');
+      button('লগইন চালু করুন', list, async () => {
+        const uid = (await creator.createUserWithEmailAndPassword(mail(m.code), pass.value)).user.uid;
+        await creator.signOut();
+        await db.ref('hnUsers/' + uid).set(key);
+        await show(); say(m.code + ' চালু হয়েছে। পাসওয়ার্ডটি সদস্যকে দিন।');
+      });
+    });
+}
+</script>
+</body>
+</html>
