@@ -69,7 +69,7 @@ footer{text-align:center;color:#8d9bb0;font-size:10px;padding:18px}
 </main></div>
 <script>
 'use strict';
-const VER='5.4.1';
+const VER='5.4.2';
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{const v=localStorage.getItem('hn_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const fb={ready:false,live:false,user:null,base:{},state:'local',syncStarted:false,noStorage:false},COLLS=['members','txns','banks','investments','opinions'];
@@ -185,7 +185,7 @@ let cur='dashboard';
 function show(v){cur=v;$('#nav').classList.remove('open');window.scrollTo(0,0);render()}
 $('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 function nav(){$('#nav').innerHTML=VIEWS.map(v=>`<button class="${v[0]===cur||(v[0]==='more'&&MORE.some(m=>m[0]===cur))?'active':''}" onclick="show('${v[0]}')"><span class="ico">${v[1]}</span>${T(v[2],v[3])}</button>`).join('')}
-function chrome(){$('#orgName').textContent=cfg.org;$('#tagline').textContent=T('মানব সেবায়, সমাজ উন্নয়নে','Serving people, building society');$('#sfoot').innerHTML='🔒 <b>'+T('শুধু Admin','Admin only')+'</b><br>'+T('আর্থিক তথ্য গোপন রাখুন।','Keep financial data private.');$('#outBtn').textContent=T('লগ আউট','Logout');$('#langBtn').textContent=lang==='bn'?'EN':'বাংলা';$('#foot').textContent='HALAL NETWORK CO-OPERATIVE · Admin Portal v'+VER;document.documentElement.lang=lang;document.title=cfg.org+' | Admin Portal';setPill();$('#syncPill').onclick=()=>{if(fb.ready&&!fb.user)authUI()}}
+function chrome(){$('#orgName').textContent=cfg.org;$('#tagline').textContent=T('মানব সেবায়, সমাজ উন্নয়নে','Serving people, building society');$('#sfoot').innerHTML='🔒 <b>'+T('শুধু Admin','Admin only')+'</b><br>'+T('আর্থিক তথ্য গোপন রাখুন।','Keep financial data private.');$('#outBtn').textContent=T('লগ আউট','Logout');$('#langBtn').textContent=lang==='bn'?'EN':'বাংলা';$('#foot').textContent='HALAL NETWORK CO-OPERATIVE · Admin Portal v'+VER;document.documentElement.lang=lang;document.title=cfg.org+' | Admin Portal';setPill();$('#syncPill').onclick=()=>{if(fb.ready&&!fb.user)authUI();else if(fb.ready&&fb.user&&!fb.live&&isAdm(fb.user.email)){toast(T('আবার সিঙ্ক চেষ্টা হচ্ছে…','Retrying sync…'));fb.syncStarted=false;startSync()}}}
 function manualLogout(){if(cfg.autoBk&&data.m.length&&(Date.now()-(cfg.lastBackup||0))>864e5){try{fullBackup()}catch(e){}}logout()}
 $('#outBtn').onclick=manualLogout;
 $('#langBtn').onclick=()=>{lang=lang==='bn'?'en':'bn';cfg.lang=lang;S('settings',cfg);chrome();render();toast(T('ভাষা সংরক্ষিত','Language saved'))};
@@ -571,7 +571,10 @@ function applyCloud(v){let ch=false;fb.links=v.links||{};
   const s=v.settings;if(s){const sub={};SYNC_SET.forEach(x=>sub[x]=s[x]??'');fb.base.settings=canon(sub);let d=false;SYNC_SET.forEach(x=>{if((cfg[x]??'')!==sub[x]){cfg[x]=sub[x];d=true}});if(d){localStorage.setItem('hn_settings',JSON.stringify(cfg));ch=true}}
   return ch}
 async function startSync(){if(!fb.ready||!fb.user||!isAdm(fb.user.email)||fb.syncStarted)return;fb.syncStarted=true;setPill('sync');
-  try{const snap=await fb.D.get(fb.D.ref(fb.db,'hn')),cl=snap.val()||{};fb.links=cl.links||{};
+  try{const slow=setTimeout(()=>toast(T('তথ্য (ছবিসহ) বড়, নামতে কিছুক্ষণ লাগছে… অপেক্ষা করুন','Data (with photos) is large, downloading… please wait')),12000);
+    const nm=[...COLLS,'settings','links'],cl={};
+    try{const rs=await Promise.all(nm.map(n=>Promise.race([fb.D.get(fb.D.ref(fb.db,'hn/'+n)).then(x=>x.val()),new Promise((_,r)=>setTimeout(()=>r({code:'timeout',message:'ক্লাউড থেকে '+n+' আসতে দেরি হচ্ছে'}),90000))])));nm.forEach((n,i)=>{if(rs[i]!=null)cl[n]=rs[i]})}finally{clearTimeout(slow)}
+    fb.links=cl.links||{};
     for(const k of COLLS){const cm=asMap(cl[k]),loc=L(k,[]),out=[],seen=new Set();
       loc.forEach(x=>{if(!x)return;const c=cm[x.id];if(!c)out.push(x);else{out.push((x._u||0)>(c._u||0)?x:c);seen.add(x.id)}});
       Object.keys(cm).forEach(id=>{if(!seen.has(id)&&!loc.some(x=>x&&x.id===id))out.push(cm[id])});
